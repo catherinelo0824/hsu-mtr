@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MTR Real-Time Arrivals</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: #f0f2f5;
+      margin: 0;
+      padding: 20px;
+      color: #333;
+    }
+    .logo {
+      display: block;
+      margin: 0 auto 15px auto;
+      height: 90px; /* Adjust size as needed – looks good on desktop & mobile */
+      width: auto;
+    }
+    h1 {
+      text-align: center;
+      color: #1a1a1a;
+      margin-top: 0;
+    }
+    .selector {
+      max-width: 600px;
+      margin: 20px auto;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    select {
+      padding: 12px;
+      font-size: 16px;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      min-width: 200px;
+    }
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+    }
+    .station-header {
+      text-align: center;
+      font-size: 24px;
+      margin: 20px 0;
+      font-weight: bold;
+    }
+    .delay-alert {
+      background: #ffeb3b;
+      padding: 10px;
+      text-align: center;
+      border-radius: 8px;
+      margin: 10px 0;
+      font-weight: bold;
+    }
+    .directions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+      justify-content: center;
+    }
+    .direction {
+      flex: 1;
+      min-width: 300px;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      overflow: hidden;
+    }
+    .dir-header {
+      padding: 15px;
+      color: white;
+      font-size: 18px;
+      font-weight: bold;
+      text-align: center;
+    }
+    .trains {
+      padding: 15px;
+    }
+    .train {
+      display: flex;
+      justify-content: space-between;
+      padding: 12px 0;
+      border-bottom: 1px solid #eee;
+    }
+    .train:last-child {
+      border-bottom: none;
+    }
+    .time {
+      font-size: 20px;
+      font-weight: bold;
+    }
+    .plat {
+      background: #333;
+      color: white;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+    }
+    .dest {
+      font-size: 14px;
+      color: #555;
+    }
+    .no-data {
+      text-align: center;
+      padding: 30px;
+      color: #888;
+      font-style: italic;
+    }
+    .loading {
+      text-align: center;
+      padding: 30px;
+      font-size: 18px;
+    }
+    footer {
+      text-align: center;
+      margin-top: 40px;
+      color: #666;
+      font-size: 14px;
+    }
+
+    /* Line colors */
+    .line-AEL { background: #004d9f; } /* Airport Express */
+    .line-TCL { background: #fe7b00; } /* Tung Chung */
+    .line-TML { background: #9d5b9b; } /* Tuen Ma */
+    .line-TKL { background: #6d4381; } /* Tseung Kwan O */
+    .line-EAL { background: #00afad; } /* East Rail */
+    .line-SIL { background: #9fce66; } /* South Island */
+    .line-TWL { background: #e2231a; } /* Tsuen Wan */
+    .line-ISL { background: #007dc5; } /* Island */
+    .line-KTL { background: #00a650; } /* Kwun Tong */
+    .line-DRL { background: #f57fb9; } /* Disneyland */
+  </style>
+</head>
+<body>
+  <img src="https://mtrtungchunglineextension.hk/wp-content/themes/mtr1/assets/image/MTR_logo.svg" alt="MTR Logo" class="logo">
+  <h1>MTR Real-Time Train Arrivals</h1>
+
+  <div class="selector">
+    <select id="lineSelect">
+      <option value="">Select Line</option>
+    </select>
+    <select id="stationSelect" disabled>
+      <option value="">Select Station First</option>
+    </select>
+  </div>
+
+  <div class="container">
+    <div id="stationHeader" class="station-header"></div>
+    <div id="delayAlert" class="delay-alert" style="display:none;"></div>
+    <div id="content"></div>
+  </div>
+
+  <footer>Data provided by MTR Open Data API • Auto-refreshes every 30s</footer>
+
+  <script>
+    const lines = {
+      AEL: { name: "Airport Express", color: "line-AEL", stations: {
+        HOK: "Hong Kong", KOW: "Kowloon", TSY: "Tsing Yi", AIR: "Airport", AWE: "AsiaWorld-Expo"
+      }, up: "Towards Airport / AsiaWorld-Expo", down: "Towards Hong Kong" },
+      TCL: { name: "Tung Chung Line", color: "line-TCL", stations: {
+        HOK: "Hong Kong", NAM: "Nam Cheong", OLY: "Olympic", KOW: "Kowloon", LAK: "Lai King", TSY: "Tsing Yi", SUN: "Sunny Bay", TUC: "Tung Chung"
+      }, up: "Towards Tung Chung", down: "Towards Hong Kong" },
+      TML: { name: "Tuen Ma Line", color: "line-TML", stations: {
+        WKS: "Wu Kai Sha", MOS: "Ma On Shan", HEO: "Heng On", TSH: "Tai Shui Hang", SHM: "Shek Mun", CIO: "City One", STW: "Sha Tin Wai", CKT: "Che Kung Temple", TAW: "Tai Wai", HIK: "Hin Keng", DIH: "Diamond Hill", KAT: "Kai Tak", SUW: "Sung Wong Toi", TKW: "To Kwa Wan", HOM: "Ho Man Tin", HUH: "Hung Hom", ETS: "East Tsim Sha Tsui", AUS: "Austin", NAC: "Nam Cheong", MEF: "Mei Foo", TWW: "Tsuen Wan West", KSR: "Kam Sheung Road", YUL: "Yuen Long", TUM: "Tuen Mun"
+      }, up: "Towards Tuen Mun", down: "Towards Wu Kai Sha" },
+      TKL: { name: "Tseung Kwan O Line", color: "line-TKL", stations: {
+        NOP: "North Point", QUB: "Quarry Bay", YAT: "Yau Tong", TIK: "Tiu Keng Leng", TKO: "Tseung Kwan O", HAH: "Hang Hau", POA: "Po Lam", LHP: "LOHAS Park"
+      }, up: "Towards Po Lam / LOHAS Park", down: "Towards North Point" },
+      EAL: { name: "East Rail Line", color: "line-EAL", stations: {
+        ADM: "Admiralty", EXC: "Exhibition Centre", HUH: "Hung Hom", MKK: "Mong Kok East", KOT: "Kowloon Tong", TAW: "Tai Wai", SHT: "Sha Tin", FOT: "Fo Tan", RAC: "Racecourse", UNI: "University", TAP: "Tai Po Market", TWO: "Tai Wo", FAN: "Fanling", SHS: "Sheung Shui", LOW: "Lo Wu", LMC: "Lok Ma Chau"
+      }, up: "Towards Lo Wu / Lok Ma Chau", down: "Towards Admiralty" },
+      SIL: { name: "South Island Line", color: "line-SIL", stations: {
+        ADM: "Admiralty", OCP: "Ocean Park", WCH: "Wong Chuk Hang", LET: "Lei Tung", SOH: "South Horizons"
+      }, up: "Towards South Horizons", down: "Towards Admiralty" },
+      TWL: { name: "Tsuen Wan Line", color: "line-TWL", stations: {
+        CEN: "Central", ADM: "Admiralty", TST: "Tsim Sha Tsui", JOR: "Jordan", YMT: "Yau Ma Tei", MOK: "Mong Kok", PRE: "Prince Edward", SSP: "Sham Shui Po", CSW: "Cheung Sha Wan", LCK: "Lai Chi Kok", MEF: "Mei Foo", LAK: "Lai King", KWF: "Kwai Fong", KWH: "Kwai Hing", TWH: "Tai Wo Hau", TSW: "Tsuen Wan"
+      }, up: "Towards Tsuen Wan", down: "Towards Central" },
+      ISL: { name: "Island Line", color: "line-ISL", stations: {
+        KET: "Kennedy Town", HKU: "HKU", SYP: "Sai Ying Pun", SHW: "Sheung Wan", CEN: "Central", ADM: "Admiralty", WAC: "Wan Chai", CAB: "Causeway Bay", TIH: "Tin Hau", FOH: "Fortress Hill", NOP: "North Point", QUB: "Quarry Bay", TAK: "Tai Koo", SWH: "Sai Wan Ho", SKW: "Shau Kei Wan", HFC: "Heng Fa Chuen", CHW: "Chai Wan"
+      }, up: "Towards Chai Wan", down: "Towards Kennedy Town" },
+      KTL: { name: "Kwun Tong Line", color: "line-KTL", stations: {
+        WHA: "Whampoa", HOM: "Ho Man Tin", YMT: "Yau Ma Tei", MOK: "Mong Kok", PRE: "Prince Edward", SKM: "Shek Kip Mei", KOT: "Kowloon Tong", LOF: "Lok Fu", WTS: "Wong Tai Sin", DIH: "Diamond Hill", CHH: "Choi Hung", KOB: "Kowloon Bay", NTK: "Ngau Tau Kok", KWT: "Kwun Tong", LAT: "Lam Tin", YAT: "Yau Tong", TIK: "Tiu Keng Leng"
+      }, up: "Towards Tiu Keng Leng", down: "Towards Whampoa" },
+      DRL: { name: "Disneyland Resort Line", color: "line-DRL", stations: {
+        SUN: "Sunny Bay", DIS: "Disneyland Resort"
+      }, up: "Towards Disneyland Resort", down: "Towards Sunny Bay" }
+    };
+
+    const lineSelect = document.getElementById('lineSelect');
+    const stationSelect = document.getElementById('stationSelect');
+    const stationHeader = document.getElementById('stationHeader');
+    const delayAlert = document.getElementById('delayAlert');
+    const content = document.getElementById('content');
+
+    // Populate lines
+    Object.keys(lines).forEach(code => {
+      const opt = document.createElement('option');
+      opt.value = code;
+      opt.textContent = lines[code].name;
+      lineSelect.appendChild(opt);
+    });
+
+    lineSelect.addEventListener('change', () => {
+      const code = lineSelect.value;
+      stationSelect.innerHTML = '<option value="">Select Station</option>';
+      if (code) {
+        Object.keys(lines[code].stations).sort().forEach(sta => {
+          const opt = document.createElement('option');
+          opt.value = sta;
+          opt.textContent = lines[code].stations[sta];
+          stationSelect.appendChild(opt);
+        });
+        stationSelect.disabled = false;
+      } else {
+        stationSelect.disabled = true;
+      }
+      clearDisplay();
+    });
+
+    stationSelect.addEventListener('change', () => {
+      if (stationSelect.value) {
+        fetchData();
+        startAutoRefresh();
+      } else {
+        clearDisplay();
+        stopAutoRefresh();
+      }
+    });
+
+    let refreshInterval;
+
+    function startAutoRefresh() {
+      stopAutoRefresh();
+      refreshInterval = setInterval(fetchData, 30000);
+    }
+
+    function stopAutoRefresh() {
+      if (refreshInterval) clearInterval(refreshInterval);
+    }
+
+    function clearDisplay() {
+      stationHeader.textContent = '';
+      delayAlert.style.display = 'none';
+      content.innerHTML = '';
+    }
+
+    async function fetchData() {
+      const line = lineSelect.value;
+      const sta = stationSelect.value;
+      if (!line || !sta) return;
+
+      const stationName = lines[line].stations[sta];
+      stationHeader.textContent = `${stationName} (${line})`;
+
+      content.innerHTML = '<div class="loading">Loading real-time data...</div>';
+
+      try {
+        const response = await fetch(`https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php?line=${line}&sta=${sta}`);
+        const data = await response.json();
+
+        if (data.status !== 1) {
+          content.innerHTML = `<div class="no-data">${data.message || 'Service information unavailable'}</div>`;
+          return;
+        }
+
+        delayAlert.style.display = data.isdelay === 'Y' ? 'block' : 'none';
+        delayAlert.textContent = 'Service Delay Reported';
+
+        const key = Object.keys(data.data)[0];
+        const schedule = data.data[key];
+
+        const upTrains = schedule.UP || [];
+        const downTrains = schedule.DOWN || [];
+
+        const html = `
+          <div class="directions">
+            <div class="direction">
+              <div class="dir-header ${lines[line].color}">${lines[line].up} (UP)</div>
+              <div class="trains">${renderTrains(upTrains, lines[line].stations)}</div>
+            </div>
+            <div class="direction">
+              <div class="dir-header ${lines[line].color}">${lines[line].down} (DOWN)</div>
+              <div class="trains">${renderTrains(downTrains, lines[line].stations)}</div>
+            </div>
+          </div>
+        `;
+        content.innerHTML = html;
+      } catch (err) {
+        content.innerHTML = '<div class="no-data">Failed to load data. Please try again.</div>';
+      }
+    }
+
+    function renderTrains(trains, stationsMap) {
+      if (trains.length === 0) {
+        return '<div class="no-data">No upcoming trains</div>';
+      }
+      return trains.map(train => {
+        let ttnt = train.ttnt;
+        if (ttnt === '0' || ttnt === 'Arriving') ttnt = 'Arriving';
+        else if (ttnt === '-') ttnt = '—';
+        else ttnt += ' min';
+
+        const destName = stationsMap[train.dest] || train.dest;
+        const timeStr = train.time.split(' ')[1].substring(0,5);
+
+        return `
+          <div class="train">
+            <div>
+              <div class="time">${ttnt}</div>
+              <div class="dest">To ${destName} • ${timeStr}</div>
+            </div>
+            <div class="plat">${train.plat}</div>
+          </div>
+        `;
+      }).join('');
+    }
+  </script>
+</body>
+</html>
